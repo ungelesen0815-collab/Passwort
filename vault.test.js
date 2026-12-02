@@ -38,6 +38,30 @@ assert.strictEqual(parsedCsv[0].is_favorite, 1);
 assert.strictEqual(parsedCsv[0].payload.username, 'alice');
 assert.strictEqual(parsedCsv[0].payload.secret, 'sec"ret');
 
+// Test Keeper CSV without header row (standard Keeper CSV format: Folder,Title,Login,Password,Website Address,Notes,Shared Folder)
+const keeperHeaderlessCsv = 'Arbeit\\Server,Prod SSH,admin@firma.de,TopSecret!123,https://ssh.firma.de,"Prod Zugang",\n,Amazon,alice@mail.de,AmzPass99,https://amazon.de,Privatkonto,Privat';
+const parsedKeeperNoHeader = VaultImportExport.parseCsvImport(keeperHeaderlessCsv);
+assert.strictEqual(parsedKeeperNoHeader.length, 2);
+assert.strictEqual(parsedKeeperNoHeader[0].category, 'Arbeit / Server');
+assert.strictEqual(parsedKeeperNoHeader[0].title, 'Prod SSH');
+assert.strictEqual(parsedKeeperNoHeader[0].payload.username, 'admin@firma.de');
+assert.strictEqual(parsedKeeperNoHeader[0].payload.secret, 'TopSecret!123');
+assert.strictEqual(parsedKeeperNoHeader[0].payload.notes, 'https://ssh.firma.de\nProd Zugang');
+assert.strictEqual(parsedKeeperNoHeader[1].category, 'Privat');
+assert.strictEqual(parsedKeeperNoHeader[1].title, 'Amazon');
+assert.strictEqual(parsedKeeperNoHeader[1].payload.username, 'alice@mail.de');
+assert.strictEqual(parsedKeeperNoHeader[1].payload.secret, 'AmzPass99');
+
+// Test Keeper CSV with German headers and semicolon delimiter
+const keeperGermanSemicolonCsv = 'Ordner;Titel;Anmeldename;Passwort;Website-Adresse;Notizen\r\nFinanzen;Hausbank;konto123;BankGeheim!2;https://bank.de;Onlinebanking';
+const parsedKeeperDe = VaultImportExport.parseCsvImport(keeperGermanSemicolonCsv);
+assert.strictEqual(parsedKeeperDe.length, 1);
+assert.strictEqual(parsedKeeperDe[0].category, 'Finanzen');
+assert.strictEqual(parsedKeeperDe[0].title, 'Hausbank');
+assert.strictEqual(parsedKeeperDe[0].payload.username, 'konto123');
+assert.strictEqual(parsedKeeperDe[0].payload.secret, 'BankGeheim!2');
+assert.strictEqual(parsedKeeperDe[0].payload.notes, 'https://bank.de\nOnlinebanking');
+
 // Test Bitwarden JSON Parser
 const sampleBitwarden = {
     folders: [{ id: 'f1', name: 'Finanzen' }],

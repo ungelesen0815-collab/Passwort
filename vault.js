@@ -160,14 +160,60 @@ const VaultCrypto = {
  */
 const VaultImportExport = {
     /**
-     * RFC 4180 compliant CSV parser supporting quoted fields, commas, and multiline values
+     * Detects the most likely CSV delimiter (comma, semicolon, or tab) from the first line outside quotes
      */
-    parseCsvRows(csvText) {
+    detectCsvDelimiter(csvText) {
+        const text = String(csvText || '').replace(/^\uFEFF/, '');
+        let inQuotes = false;
+        let commaCount = 0;
+        let semicolonCount = 0;
+        let tabCount = 0;
+
+        for (let i = 0; i < text.length; i++) {
+            const char = text[i];
+            const nextChar = text[i + 1];
+            if (inQuotes) {
+                if (char === '"' && nextChar === '"') {
+                    i++;
+                } else if (char === '"') {
+                    inQuotes = false;
+                }
+            } else {
+                if (char === '"') {
+                    inQuotes = true;
+                } else if (char === '\n' || char === '\r') {
+                    if (commaCount > 0 || semicolonCount > 0 || tabCount > 0) {
+                        break;
+                    }
+                } else if (char === ',') {
+                    commaCount++;
+                } else if (char === ';') {
+                    semicolonCount++;
+                } else if (char === '\t') {
+                    tabCount++;
+                }
+            }
+        }
+
+        if (semicolonCount > commaCount && semicolonCount >= tabCount) {
+            return ';';
+        }
+        if (tabCount > commaCount && tabCount > semicolonCount) {
+            return '\t';
+        }
+        return ',';
+    },
+
+    /**
+     * RFC 4180 compliant CSV parser supporting quoted fields, auto-detected delimiters (,/;/tab), and multiline values
+     */
+    parseCsvRows(csvText, delimiter = null) {
         const rows = [];
         let currentRow = [];
         let currentField = '';
         let inQuotes = false;
         const text = String(csvText || '').replace(/^\uFEFF/, ''); // strip BOM
+        const sep = delimiter || this.detectCsvDelimiter(text);
 
         for (let i = 0; i < text.length; i++) {
             const char = text[i];
@@ -185,7 +231,7 @@ const VaultImportExport = {
             } else {
                 if (char === '"') {
                     inQuotes = true;
-                } else if (char === ',') {
+                } else if (char === sep) {
                     currentRow.push(currentField);
                     currentField = '';
                 } else if (char === '\r' && nextChar === '\n') {
@@ -303,13 +349,13 @@ const VaultImportExport = {
     },
 
     /**
-     * Parses CSV (Bitwarden CSV, KeePass CSV, Chrome/Firefox CSV, or native Vault CSV)
+     * Parses CSV (Keeper CSV with/without header, Bitwarden CSV, KeePass CSV, Chrome/Firefox CSV, or native Vault CSV)
      */
-    parseCsvImport(csvText) {
+    parseCsvImport(csvText, formatHint = 'auto') {
         const rows = this.parseCsvRows(csvText);
-        if (rows.length < 2) return [];
+        if (rows.length === 0) return [];
 
-        const rawHeaders = rows[0].map(h => String(h || '').trim().toLowerCase());
+        const rawHeaders = rows[0].map(h => String(h || '').trim().toLowerCase().replace(/\s+/g, ' '));
         const findCol = (candidates) => {
             for (const c of candidates) {
                 const idx = rawHeaders.indexOf(c);
@@ -318,29 +364,70 @@ const VaultImportExport = {
             return -1;
         };
 
-        const idxTitle = findCol(['title', 'name', 'account', 'login_name', 'service']);
-        const idxUser = findCol(['username', 'login_username', 'user name', 'login', 'user']);
-        const idxPass = findCol(['password', 'login_password', 'secret']);
-        const idxNotes = findCol(['notes', 'comments', 'comment', 'extra', 'description']);
-        const idxUrl = findCol(['url', 'login_uri', 'web site', 'website', 'uri']);
-        const idxFolder = findCol(['category', 'folder', 'group', 'grouping']);
-        const idxFav = findCol(['favorite', 'is_favorite', 'fav']);
-        const idxType = findCol(['item_type', 'type']);
-        const idxContent = findCol(['content', 'key_content']);
+        let idxTitle = findCol(['title', 'titel', 'name', 'account', 'login_name', 'service', 'eintrag', 'bezeichnung', 'record title']);
+        let idxUser = findCol(['username', 'login_username', 'user name', 'login', 'login name', 'user', 'benutzername', 'benutzer', 'anmeldename', 'anmeldung', 'e-mail', 'email', 'email address', 'e-mail-adresse', 'konto']);
+        let idxPass = findCol(['password', 'login_password', 'secret', 'passwort', 'kennwort', 'geheimnis']);
+        let idxNotes = findCol(['notes', 'comments', 'comment', 'extra', 'description', 'notizen', 'notiz', 'bemerkung', 'bemerkungen', 'kommentar', 'beschreibung', 'hinweis', 'hinweise']);
+        let idxUrl = findCol(['url', 'login_uri', 'web site', 'website', 'website address', 'website-adresse', 'webseite', 'webadresse', 'uri', 'link', 'adresse']);
+        let idxFolder = findCol(['category', 'kategorie', 'folder', 'ordner', 'folder name', 'group', 'grouping', 'gruppe']);
+        let idxSharedFolder = findCol(['shared folder', 'freigegebener ordner', 'shared_folder']);
+        let idxFav = findCol(['favorite', 'is_favorite', 'fav', 'favorit']);
+        let idxType = findCol(['item_type', 'type', 'typ', 'record type']);
+        let idxContent = findCol(['content', 'key_content', 'inhalt']);
+
+        const matchedHeaderCount = [idxTitle, idxUser, idxPass, idxNotes, idxUrl, idxFolder, idxSharedFolder, idxFav, idxType, idxContent]
+            .filter(idx => idx !== -1).length;
+
+        const hasHeaderRow = matchedHeaderCount >= 2;
+        let startRow = hasHeaderRow ? 1 : 0;
+
+        // Keeper CSV exports often have NO header row and use a fixed column order:
+        // [0] Folder, [1] Title, [2] Login, [3] Password, [4] Website Address, [5] Notes, [6] Shared Folder
+        if (!hasHeaderRow) {
+            if (formatHint === 'keeper_csv' || rows[0].length >= 4) {
+                idxFolder = 0;
+                idxTitle = 1;
+                idxUser = 2;
+                idxPass = 3;
+                idxUrl = 4;
+                idxNotes = 5;
+                idxSharedFolder = 6;
+                idxFav = -1;
+                idxType = -1;
+                idxContent = -1;
+            } else {
+                // Fallback for minimal headerless CSV
+                idxTitle = 0;
+                idxUser = 1;
+                idxPass = 2;
+            }
+        } else if (rows.length < 2) {
+            return [];
+        }
+
+        const normalizeCategory = (val) => String(val || '').trim().replace(/\\+/g, ' / ');
 
         const normalized = [];
-        for (let r = 1; r < rows.length; r++) {
+        for (let r = startRow; r < rows.length; r++) {
             const row = rows[r];
-            const title = (idxTitle !== -1 ? row[idxTitle] : row[0]) || '';
-            if (!String(title).trim()) continue;
-
             const username = idxUser !== -1 ? (row[idxUser] || '') : '';
             const secret = idxPass !== -1 ? (row[idxPass] || '') : '';
             const url = idxUrl !== -1 ? (row[idxUrl] || '') : '';
             const notesRaw = idxNotes !== -1 ? (row[idxNotes] || '') : '';
-            const category = idxFolder !== -1 ? String(row[idxFolder] || '').trim() : '';
+
+            let title = (idxTitle !== -1 ? row[idxTitle] : row[0]) || '';
+            if (!String(title).trim()) {
+                title = url || username || '';
+            }
+            if (!String(title).trim()) continue;
+
+            let category = idxFolder !== -1 ? normalizeCategory(row[idxFolder]) : '';
+            if (!category && idxSharedFolder !== -1) {
+                category = normalizeCategory(row[idxSharedFolder]);
+            }
+
             const favRaw = idxFav !== -1 ? String(row[idxFav] || '').trim().toLowerCase() : '0';
-            const isFavorite = (favRaw === '1' || favRaw === 'true' || favRaw === 'yes') ? 1 : 0;
+            const isFavorite = (favRaw === '1' || favRaw === 'true' || favRaw === 'yes' || favRaw === 'ja') ? 1 : 0;
             const rawType = idxType !== -1 ? String(row[idxType] || '').trim().toLowerCase() : 'password';
             const content = idxContent !== -1 ? (row[idxContent] || '') : '';
 
@@ -1313,14 +1400,14 @@ async function handleImportVaultData(e) {
                 entriesToImport = VaultImportExport.parseBitwardenJson(parsedJson);
             } else if (selectedFormat === 'bitwarden_json' && parsedJson) {
                 entriesToImport = VaultImportExport.parseBitwardenJson(parsedJson);
-            } else if (!isJsonFile || selectedFormat === 'csv') {
-                entriesToImport = VaultImportExport.parseCsvImport(text);
+            } else if (!isJsonFile || selectedFormat === 'csv' || selectedFormat === 'keeper_csv') {
+                entriesToImport = VaultImportExport.parseCsvImport(text, selectedFormat);
             }
         } else if (selectedFormat === 'bitwarden_json') {
             const parsedJson = JSON.parse(text);
             entriesToImport = VaultImportExport.parseBitwardenJson(parsedJson);
         } else {
-            entriesToImport = VaultImportExport.parseCsvImport(text);
+            entriesToImport = VaultImportExport.parseCsvImport(text, selectedFormat);
         }
 
         if (!entriesToImport || entriesToImport.length === 0) {

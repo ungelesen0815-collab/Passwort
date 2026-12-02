@@ -713,9 +713,10 @@ require_once 'navbar.php';
                             <div class="mb-3">
                                 <label for="import_format" class="form-label fw-bold">Import-Format auswählen</label>
                                 <select id="import_format" class="form-select form-select-sm">
-                                    <option value="auto">✨ Automatisch erkennen (Verschlüsseltes Backup, Bitwarden JSON, CSV / KeePass CSV)</option>
+                                    <option value="auto">✨ Automatisch erkennen (Verschlüsseltes Backup, Bitwarden JSON, Keeper / KeePass / CSV)</option>
                                     <option value="encrypted_json">🔐 Verschlüsseltes Tresor-Backup (.json)</option>
                                     <option value="bitwarden_json">🛡️ Bitwarden Export (.json)</option>
+                                    <option value="keeper_csv">🔑 Keeper Export (.csv, mit oder ohne Kopfzeile)</option>
                                     <option value="csv">📊 CSV-Datei (Bitwarden / KeePass / Browser CSV)</option>
                                 </select>
                             </div>
