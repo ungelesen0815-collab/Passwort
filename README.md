@@ -1,22 +1,43 @@
-# PHP MySQL Dashboard Application
+# PHP MySQL Dashboard & Zero-Knowledge Security Suite
 
-This is a central dashboard application built with PHP, MySQL, and Bootstrap. It features user registration, login, role management (user/admin), and optional Multi-Factor Authentication (MFA).
+This is a central dashboard and security suite built with PHP, MySQL, Web Crypto API (AES-GCM-256), and Bootstrap. It features user registration, login, granular role & feature permission management, Multi-Factor Authentication (MFA), an End-to-End Encrypted Vault, Crypt Share, Secure Notes, a Web 2FA/TOTP Authenticator, and a k-Anonymity Breach Check / Security Audit.
 
 ## Features
 
-- **Registration & Login:** Secure authentication with password hashing.
-- **Role Management:** New users are assigned the `user` role. The initial `admin` must be provisioned via a command-line script. Admins can promote other users to the `admin` role via the Admin Panel.
-- **MFA (Multi-Factor Authentication):** Users can optionally enable MFA (TOTP) using authenticator apps like Google Authenticator or Authy.
-- **Vault:** Store passwords and certificates end-to-end encrypted.
-- **Password Generator:** Generate secure, random passwords with customizable options.
-- **Profile Management:** Manage personal information and profile picture.
-- **Crypt Share:** Teilen Sie Dateien sicher und verschlüsselt mit anderen. (Share files securely and encrypted with others.)
-- **Secure:** Includes CSRF protection for sensitive actions and enforces HTTPS transmission (via `.htaccess`).
+- **Registration & Login:** Secure authentication with password hashing (`bcrypt`) and rate-limiting against brute-force attacks.
+- **Role & Feature Permission Management (`admin.php`):**
+  - New users are assigned the `user` role and have access to the **Password Generator** by default.
+  - Admins can individually enable or disable each module per user (`Passwort-Generator`, `Tresor`, `Crypt Share`, `Sichere Notizen`, `2FA Authenticator`, `Security Audit`) or promote users to `admin`.
+- **Account MFA (Multi-Factor Authentication):** Users can optionally enable TOTP MFA for their account login using authenticator apps (Google Authenticator, Authy, 2FAS, Aegis).
+- **🔐 End-to-End Encrypted Vault (`vault.php`):**
+  - Store **Passwords**, **Keyfiles / SSH Keys**, and **Certificates** encrypted client-side in the browser using **AES-GCM-256** (`PBKDF2-SHA256`, 100,000 iterations).
+  - **Categories / Folders & Favorites:** Organize entries into folders (e.g., *Arbeit*, *Privat*, *Server*, *Finanzen*, or custom categories), mark favorites (`⭐`), and filter/search in real time.
+  - **Password & Entry History:** Every edit automatically preserves the previous encrypted state in `vault_item_history` (up to 20 versions per item) with 1-click view, copy, and restore.
+  - **Encrypted Import & Export:** Export full vaults as encrypted JSON backups (`AES-GCM-256`) or CSV, and import from encrypted backups, **Bitwarden JSON**, or **KeePass / Bitwarden / Browser CSV**.
+  - **1-Click Crypt Share Transfer:** Share any vault entry directly as a 24-hour encrypted one-time link (including QR code).
+- **🔑 Password, Username & Email-Alias Generator (`password_generator.php`):**
+  - Generate cryptographically secure random passwords with configurable character sets, exact special-character count, and exclusion of ambiguous characters (`0, O, 1, l, I`).
+  - **Username & Plus-Addressing Email-Alias Generator:** Generate memorable random usernames (e.g., `silent-falcon-4821`) or unique email aliases (e.g., `name+shop-a8f3k2@domain.de`).
+  - **Direct Vault Transfer:** Hand over generated credentials directly into a selected Vault via `sessionStorage` without exposing secrets in the URL.
+- **🔗 Crypt Share (`crypt_share.php` & `share.php`):**
+  - Share files (up to 10 MB) end-to-end encrypted in the browser with a 24-hour expiration.
+  - **Optional PIN / Password Protection:** Protect shares with an additional server-verified access PIN for 2-channel transmission (e.g., link via email, PIN + one-time key via SMS/messenger).
+  - **Configurable View Limits:** Choose between `1x` (Burn-after-reading), `3x`, `5x`, `10x`, `25x`, or unlimited downloads within 24 hours.
+  - **QR Code Generation:** Automatically generates a local SVG QR code for every share link for fast smartphone handoff.
+- **📝 Secure Notes & Recovery Codes (`secure_notes.php`):**
+  - Store free-text **Markdown notes** and **2FA Recovery / Backup Codes** end-to-end encrypted in the browser (`AES-GCM-256`), complete with tag filtering, search, `.txt`/`.md` import/export, and 1-click code copying.
+- **⏱️ 2FA / TOTP Web-Authenticator (`totp_authenticator.php`):**
+  - Store `otpauth://` / Base32 TOTP secrets end-to-end encrypted in the browser and generate live 6- or 8-digit 2FA codes every 30/60 seconds (`SHA-1`, `SHA-256`, `SHA-512`) with a visual countdown and QR code export for smartphone sync.
+- **🕵️ Password Check & Breach Audit (`security_audit.php`):**
+  - **HaveIBeenPwned (HIBP) Check via k-Anonymity:** Checks individual passwords or an entire Vault against known data breaches by transmitting **only the first 5 hex characters** of the SHA-1 hash. Neither the plaintext password nor the full hash ever leaves the browser.
+  - Detects **breached passwords**, **reused passwords**, and **low-entropy/weak passwords** across a vault.
+- **👤 Profile Management (`profile.php`):** Manage personal information and profile pictures.
+- **🛡️ Hardened Security:** Includes strict Content Security Policy (CSP), CSRF protection for all state-changing actions, and HTTPS enforcement (via `.htaccess`).
 
 ## Requirements
 
-- PHP 8.1 or higher (with PDO extension)
-- MySQL / MariaDB
+- PHP 8.2 or higher (with `pdo`, `openssl`, `curl`, and `mbstring` extensions)
+- MySQL / MariaDB (or SQLite for unit tests)
 - Composer (for dependency management)
 - Apache (for `.htaccess` HTTPS redirection support) or equivalent server configuration
 
@@ -49,7 +70,7 @@ When deploying this application to a server, follow these steps:
    ```
 
 4. **Database Setup:**
-   Run the migration script to initialize the database tables. Ensure your database user has sufficient privileges (`CREATE TABLE`).
+   Run the migration script to initialize or update all database tables (`users`, `login_attempts`, `vaults`, `vault_items`, `vault_item_history`, `crypt_shares`, `secure_notes`, `totp_entries`). Ensure your database user has sufficient privileges (`CREATE TABLE`, `ALTER TABLE`).
    ```bash
    php migrate.php
    ```
