@@ -87,3 +87,10 @@ When deploying this application to a server, follow these steps:
 - **`vendor/autoload.php` missing:** Run `composer install` in the project directory.
 - **Database connection errors:** Verify that your `.env` file exists, is readable by the web server, and contains the correct credentials.
 - **HTTPS Redirection issues:** Ensure your server supports `.htaccess` overrides (e.g., `AllowOverride All` in Apache configuration) and that the `mod_rewrite` module is enabled.
+
+
+## Weitere Hinweise & Architektur
+
+- **Zero-Knowledge-Architektur:** Alle Tresor-Einträge (`vault.php`), sicheren Notizen (`secure_notes.php`), 2FA-Token-Secrets und Crypt-Share-Nachrichten (`crypt_share.php`) werden ausschließlich clientseitig im Browser per Web Crypto API (AES-256-GCM) ver- und entschlüsselt. Der Server speichert nur Chiffretext.
+- **Offline & PWA:** Service Worker (`sw.js`), Web-App-Manifest (`manifest.json`) und `offline.html` ermöglichen die Nutzung als installierbare Web-App.
+- **Tests:** PHPUnit-Tests (`./vendor/bin/phpunit`) sowie JavaScript-Tests (`node password_generator.test.js`, `node pwa.test.js`).
