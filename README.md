@@ -4,16 +4,16 @@ This is a central dashboard and security suite built with PHP, MySQL, Web Crypto
 
 ## Features
 
-- **Registration & Login:** Secure authentication with password hashing (`bcrypt`) and rate-limiting against brute-force attacks.
+- **Registration & Login:** Secure authentication with `PASSWORD_ARGON2ID` hashing (including automatic transparent migration from legacy bcrypt hashes) and rate-limiting against brute-force attacks.
 - **Role & Feature Permission Management (`admin.php`):**
   - New users are assigned the `user` role and have access to the **Password Generator** by default.
   - Admins can individually enable or disable each module per user (`Passwort-Generator`, `Tresor`, `Crypt Share`, `Sichere Notizen`, `2FA Authenticator`, `Security Audit`) or promote users to `admin`.
-- **Account MFA (Multi-Factor Authentication):** Users can optionally enable TOTP MFA for their account login using authenticator apps (Google Authenticator, Authy, 2FAS, Aegis).
+- **Account MFA (Multi-Factor Authentication):** Users can optionally enable TOTP MFA for their account login using authenticator apps (Google Authenticator, Authy, 2FAS, Aegis). MFA secrets are encrypted at rest with AES-256-GCM (`APP_ENCRYPTION_KEY` / `MFA_ENCRYPTION_KEY`).
 - **🔐 End-to-End Encrypted Vault (`vault.php`):**
   - Store **Passwords**, **Keyfiles / SSH Keys**, and **Certificates** encrypted client-side in the browser using **AES-GCM-256** (`PBKDF2-SHA256`, 100,000 iterations).
   - **Categories / Folders & Favorites:** Organize entries into folders (e.g., *Arbeit*, *Privat*, *Server*, *Finanzen*, or custom categories), mark favorites (`⭐`), and filter/search in real time.
   - **Password & Entry History:** Every edit automatically preserves the previous encrypted state in `vault_item_history` (up to 20 versions per item) with 1-click view, copy, and restore.
-  - **Encrypted Import & Export:** Export full vaults as encrypted JSON backups (`AES-GCM-256`) or CSV, and import from encrypted backups, **Bitwarden JSON**, or **KeePass / Bitwarden / Browser CSV**.
+  - **Encrypted Import & Export:** Export full vaults as encrypted JSON backups (`AES-GCM-256`) or CSV, and import from encrypted backups, **Bitwarden JSON**, or **KeePass / Bitwarden / Keeper / Browser CSV**.
   - **1-Click Crypt Share Transfer:** Share any vault entry directly as a 24-hour encrypted one-time link (including QR code).
 - **🔑 Password, Username & Email-Alias Generator (`password_generator.php`):**
   - Generate cryptographically secure random passwords with configurable character sets, exact special-character count, and exclusion of ambiguous characters (`0, O, 1, l, I`).
@@ -32,7 +32,8 @@ This is a central dashboard and security suite built with PHP, MySQL, Web Crypto
   - **HaveIBeenPwned (HIBP) Check via k-Anonymity:** Checks individual passwords or an entire Vault against known data breaches by transmitting **only the first 5 hex characters** of the SHA-1 hash. Neither the plaintext password nor the full hash ever leaves the browser.
   - Detects **breached passwords**, **reused passwords**, and **low-entropy/weak passwords** across a vault.
 - **👤 Profile Management (`profile.php`):** Manage personal information and profile pictures.
-- **🛡️ Hardened Security:** Includes strict Content Security Policy (CSP), CSRF protection for all state-changing actions, and HTTPS enforcement (via `.htaccess`).
+- **🌗 Dark/Light Mode & PWA Support:** Switchable Dark/Light theme (`theme.js`) and Progressive Web App support (`manifest.json`, `sw.js`, `pwa.js`, `offline.html`).
+- **🛡️ Hardened Security:** Strict Content Security Policy (CSP), COOP/CORP/HSTS/Permissions-Policy headers, `no-store` cache headers, session idle (30 min) and absolute (8 h) timeouts, CSRF protection with token rotation, hardened `php.ini` with function whitelisting, registration controls (`ALLOW_REGISTRATION`, `REGISTRATION_INVITE_CODE`), and HTTPS enforcement (via `.htaccess`).
 
 ## Requirements
 
@@ -40,6 +41,7 @@ This is a central dashboard and security suite built with PHP, MySQL, Web Crypto
 - MySQL / MariaDB (or SQLite for unit tests)
 - Composer (for dependency management)
 - Apache (for `.htaccess` HTTPS redirection support) or equivalent server configuration
+- Optional: Node.js (for JavaScript unit tests)
 
 ## Installation and Setup
 
@@ -61,12 +63,23 @@ When deploying this application to a server, follow these steps:
    ```bash
    cp .env.example .env
    ```
-   Edit the `.env` file and enter your database connection details:
+   Edit the `.env` file and enter your database connection details and security settings:
    ```env
    DB_HOST=127.0.0.1
    DB_NAME=your_database_name
    DB_USER=your_database_user
    DB_PASS=your_database_password
+
+   # Optional: Application URL & Trusted Proxies
+   # APP_URL=https://passwort.example.com
+   # TRUSTED_PROXIES=127.0.0.1
+
+   # Optional: Registration control & invite code
+   # ALLOW_REGISTRATION=true
+   # REGISTRATION_INVITE_CODE=
+
+   # Encryption key for MFA secrets at rest (AES-256-GCM, e.g. openssl rand -hex 32)
+   # APP_ENCRYPTION_KEY=
    ```
 
 4. **Database Setup:**
@@ -82,8 +95,25 @@ When deploying this application to a server, follow these steps:
    ```
    After creating the admin user, you can navigate to `login.php` in your browser to log in.
 
+## Testing & CI
+
+Run the full test suite (PHPUnit, PHP security/ini checks, and Node.js unit tests):
+
+```bash
+composer test
+```
+
+Additional standalone JS test suites:
+```bash
+node password_generator.test.js
+node vault.test.js
+```
+
+The GitHub Actions workflow `.github/workflows/composer-audit.yml` automatically validates `composer.json` and runs `composer audit --locked`.
+
 ## Troubleshooting
 
 - **`vendor/autoload.php` missing:** Run `composer install` in the project directory.
 - **Database connection errors:** Verify that your `.env` file exists, is readable by the web server, and contains the correct credentials.
 - **HTTPS Redirection issues:** Ensure your server supports `.htaccess` overrides (e.g., `AllowOverride All` in Apache configuration) and that the `mod_rewrite` module is enabled.
+
