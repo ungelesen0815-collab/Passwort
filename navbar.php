@@ -1,4 +1,5 @@
 <?php
+require_once __DIR__ . '/version_utils.php';
 $username = $_SESSION['username'] ?? '';
 $role = $_SESSION['role'] ?? ($user['role'] ?? '');
 $navPermissions = $_SESSION['permissions'] ?? [
@@ -23,6 +24,7 @@ if ($role === 'admin') {
 <nav class="navbar navbar-expand-lg navbar-dark bg-dark">
     <div class="container">
         <a class="navbar-brand" href="index.php">Dashboard</a>
+        <span class="badge bg-secondary ms-1 align-middle" title="App-Version"><?= htmlspecialchars(get_app_version()) ?></span>
         <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav" aria-controls="navbarNav" aria-expanded="false" aria-label="Toggle navigation">
             <span class="navbar-toggler-icon"></span>
         </button>
