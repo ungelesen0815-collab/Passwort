@@ -12,7 +12,7 @@ Options -Indexes
 RewriteRule (^\.|/\.) - [F]
 
 # Block direct access to internal PHP files and service modules
-<FilesMatch "^(db|session|csrf|auth_utils|PasswordGenerator|RegistrationService|SpeiseplanService|migrate|create_admin|header|footer|navbar)\.php$">
+<FilesMatch "^(db|session|csrf|auth_utils|version_utils|PasswordGenerator|RegistrationService|SpeiseplanService|migrate|create_admin|header|footer|navbar)\.php$">
     Require all denied
 </FilesMatch>
 
