@@ -17,6 +17,6 @@ RewriteRule (^\.|/\.) - [F]
 </FilesMatch>
 
 # Block sensitive configuration, database schemas, and lockfiles
-<FilesMatch "^(composer\.json|composer\.lock|package\.json|package-lock\.json|phpunit\.xml|schema\.sql|\.env.*)$">
+<FilesMatch "^(composer\.json|composer\.lock|package\.json|package-lock\.json|phpunit\.xml|schema\.sql|php\.ini|\.env.*)$">
     Require all denied
 </FilesMatch>
